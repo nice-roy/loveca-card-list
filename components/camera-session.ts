@@ -5,7 +5,7 @@ type MatchResult = { region: Box; candidates: Match[]; additionalCandidates?: Ma
 export type PhaseTimes = { prepare: number; retrieve: number; verify: number; yieldWait: number; verifyDetail?: { geometry?: number } };
 type Engine = {
   initialize(): Promise<void>;
-  recognizeRegions(photo: HTMLCanvasElement, boxes: Box[]): Promise<{ regions: MatchResult[]; timingsMs: PhaseTimes }>;
+  recognizeRegions(photo: HTMLCanvasElement, boxes: Box[], options?: { allowedCardIds?: Set<string> }): Promise<{ regions: MatchResult[]; timingsMs: PhaseTimes }>;
   dispose(): Promise<void>;
 };
 export const engineModule = (file: string) => import(/* @vite-ignore */ new URL('/camera-engine/src/' + file + '.mjs', document.baseURI).href);

@@ -1,12 +1,13 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { Card } from '@/app/data/schema';
+import type { Card, ReferenceData } from '@/app/data/schema';
+import { groupProductOptions, productFilterOption } from '@/lib/product-filter';
 import { MAX_OWNED_QUANTITY, type InventoryQuantities } from '@/lib/inventory';
 import { CameraCapture, type Arrangement, type CameraRow } from './camera-capture';
 import { createCameraSession, type ScanTiming } from './camera-session';
 import './camera-inventory.css';
 
 export type Addition = { id: string; before: number; qty: number };
-type Props = { cards: Card[]; inventory: InventoryQuantities; onCommit: (items: Addition[]) => Promise<void>; onClose: () => void };
+type Props = { cards: Card[]; products: ReferenceData['products']; inventory: InventoryQuantities; onCommit: (items: Addition[]) => Promise<void>; onClose: () => void };
 const normalize = (text: string) => text.normalize('NFKC').toLocaleLowerCase('ja').trim();
 const label = (card: Card) => card.name + '　' + card.cardNumber;
 const seconds = (ms: number) => (ms / 1000).toFixed(1) + '秒';
@@ -30,7 +31,7 @@ function AdditionStepper({ title, target, inputLabel = title, value, onChange }:
   </div>;
 }
 
-export function CameraInventory({ cards, inventory, onCommit, onClose }: Props) {
+export function CameraInventory({ cards, products, inventory, onCommit, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null), heading = useRef<HTMLHeadingElement>(null);
   const [stage, setStage] = useState<'capture' | 'review' | 'done'>('capture');
   const [dirty, setDirty] = useState(false), [discard, setDiscard] = useState(false);
@@ -46,6 +47,18 @@ export function CameraInventory({ cards, inventory, onCommit, onClose }: Props) 
   const [finishMs, setFinishMs] = useState(0);
   const savingRef = useRef(false);
   const byId = useMemo(() => new Map(cards.map(card => [card.id, card])), [cards]);
+  const [productIds, setProductIds] = useState<string[]>([]);
+  const productGroups = useMemo(() => {
+    const available = new Set(cards.map(card => card.productId));
+    return groupProductOptions(products.filter(p => available.has(p.id)).map(productFilterOption), '', 'numberDesc');
+  }, [cards, products]);
+  const allowedCardIds = useMemo(() => {
+    if (!productIds.length) return undefined;
+    const selected = new Set(productIds);
+    return new Set(cards.filter(card => selected.has(card.productId)).map(card => card.id));
+  }, [cards, productIds]);
+  const scopeLabel = productGroups.flatMap(group => group.options).filter(p => productIds.includes(p.id))
+    .map(p => p.code ?? p.name).join('、') || 'すべてのカード';
   const liveIds = useMemo(() => cards.filter(card => card.cardType === 'live').map(card => card.id), [cards]);
   const session = useMemo(() => createCameraSession(liveIds), [liveIds]);
   useEffect(() => {
@@ -95,7 +108,18 @@ export function CameraInventory({ cards, inventory, onCommit, onClose }: Props) 
     <header><h2 id="camera-title" tabIndex={-1} ref={heading}>{stage === 'capture' ? '写真から所持に追加' : stage === 'review' ? '版と追加枚数を確認' : '登録完了'}</h2><button aria-label="閉じる" disabled={saving} onClick={requestClose}>閉じる</button></header>
     {discard && <section className="cam-alert" role="alert"><strong>今回の写真と確認内容を破棄して戻りますか？</strong><div className="cam-line"><button onClick={() => setDiscard(false)}>編集を続ける</button><button onClick={onClose}>破棄して戻る</button></div></section>}
     <div inert={discard || undefined}>
-    {stage === 'capture' && <CameraCapture arrangement={arrangement} onArrangement={setArrangement} session={session} onDirty={value => { setDirty(value); if (value) photoReadyAt.current = performance.now(); }} onResults={(values, scanTime) => { setTiming(scanTime); setRows(values.map(r => ({ ...r, id: byId.has(r.id) ? r.id : '', options: r.options.filter(id => byId.has(id)) }))); setStage('review'); }} />}
+    {stage === 'capture' && <CameraCapture arrangement={arrangement} onArrangement={setArrangement} session={session} allowedCardIds={allowedCardIds} onDirty={value => { setDirty(value); if (value) photoReadyAt.current = performance.now(); }} onResults={(values, scanTime) => { setTiming(scanTime); setRows(values.map(r => ({ ...r, id: byId.has(r.id) ? r.id : '', options: r.options.filter(id => byId.has(id)) }))); setStage('review'); }}>
+      <details className="cam-products">
+        <summary>照合対象　{scopeLabel}</summary>
+        <fieldset><legend>収録商品を選ぶ（複数可）</legend>
+          <button type="button" disabled={!productIds.length} onClick={() => setProductIds([])}>全カードに戻す</button>
+          <div className="cam-product-list">{productGroups.map(group => <section key={group.id}><h3>{group.label}</h3>
+            {group.options.map(p => <label key={p.id}><input type="checkbox" checked={productIds.includes(p.id)}
+              onChange={() => setProductIds(ids => ids.includes(p.id) ? ids.filter(id => id !== p.id) : [...ids, p.id])} />{p.label}</label>)}
+          </section>)}</div>
+        </fieldset>
+      </details>
+    </CameraCapture>}
     {stage !== 'capture' && timing && <section className="cam-timing">
       <p>準備待ち {seconds(timing.waitMs)} ／ 照合 {seconds(timing.matchMs)}</p>
       <details><summary>時間の内訳</summary>
@@ -106,6 +130,7 @@ export function CameraInventory({ cards, inventory, onCommit, onClose }: Props) 
       </details>
     </section>}
     {stage === 'review' && <fieldset disabled={saving}><legend className="cam-sr">カードの確認</legend><p>実物と照らして、版と枚数を確認してください。</p>
+      {allowedCardIds && <p>照合対象　{scopeLabel}（手動検索は全カードが対象です）</p>}
       <button className="cam-quiet" onClick={() => {
         summary.current?.focus({ preventScroll: true });
         summary.current?.scrollIntoView({ block: 'start' });

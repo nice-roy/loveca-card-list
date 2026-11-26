@@ -138,14 +138,16 @@ function coarseSimilarity(a, b, rotation = 0) {
   return 0.76 * clamp(corr) + 0.24 * clamp(1 - color / (256 * 160));
 }
 
-async function retrieve(index, queries, check, yieldStep) {
+async function retrieve(index, queries, check, yieldStep, allowedCardIds) {
   const count = index.entries.length, votes = queries.map(() => new Float32Array(count));
+  const allowed = allowedCardIds && Uint8Array.from(index.entries, entry => Number(allowedCardIds.has(entry.cardId)));
   const coarse = queries.map(() => new Float32Array(count));
   const stamp = new Uint32Array(index.total), cardStamp = new Uint32Array(count), cardDistance = new Uint16Array(count);
   let serial = 0;
   for (let qi = 0; qi < queries.length; qi++) {
     const query = queries[qi], qWords = new Uint32Array(query.bytes.buffer);
     for (let i = 0; i < count; i++) {
+      if (allowed && !allowed[i]) continue;
       for (let angle = 0; angle < 4; angle++) coarse[qi][i] = Math.max(coarse[qi][i], coarseSimilarity(index.entries[i].coarse, query.features.coarse, angle));
       if (i % 200 === 0) {await yieldStep(); check();}
     }
@@ -158,6 +160,7 @@ async function retrieve(index, queries, check, yieldStep) {
         if (end - begin > 3500) continue;
         for (let p = begin; p < end; p++) {
           const referenceRow = index.postings[t][p];
+          if (allowed && !allowed[index.cards[referenceRow]]) continue;
           if (stamp[referenceRow] === serial) continue;
           stamp[referenceRow] = serial;
           const distance = hamming(qWords, row * 8, index.words, referenceRow * 8, 80);
@@ -174,15 +177,17 @@ async function retrieve(index, queries, check, yieldStep) {
       if (row % 50 === 0) {await yieldStep(); check();}
     }
   }
-  const ranked = index.entries.map((entry, card) => {
+  const ranked = [];
+  for (let card = 0; card < count; card++) {
+    if (allowed && !allowed[card]) continue;
     let bestQuery = 0, strength = -1, bestCoarse = 0, bestVotes = 0;
     for (let qi = 0; qi < queries.length; qi++) {
       const value = votes[qi][card] + coarse[qi][card] * 6;
       if (value > strength) {strength = value; bestQuery = qi;}
       bestCoarse = Math.max(bestCoarse, coarse[qi][card]); bestVotes = Math.max(bestVotes, votes[qi][card]);
     }
-    return {card, bestQuery, strength, coarse: bestCoarse, votes: bestVotes};
-  });
+    ranked.push({card, bestQuery, strength, coarse: bestCoarse, votes: bestVotes});
+  }
   const selected = new Map();
   for (const item of [...ranked].sort((a, b) => b.votes - a.votes).slice(0, 48)) selected.set(item.card, item);
   for (const item of [...ranked].sort((a, b) => b.coarse - a.coarse).slice(0, 24)) selected.set(item.card, item);
@@ -628,7 +633,7 @@ export function createEngine({onProgress = () => {}, liveCardIds = []} = {}) {
       if (e?.name === 'AbortError') throw cancelled(); throw e;
     } finally {clearTimeout(timeout); if (initialization === current) initialization = null; if (abort === controller) abort = null;}
   }
-  async function recognize(input, {wholeCard = false} = {}) {
+  async function recognize(input, {wholeCard = false, allowedCardIds} = {}) {
     if (!ready || !index) throw failure('NOT_READY', '先に認識の準備をしてください。');
     if (busy) throw failure('BUSY', '読み取り中です。少し待つか中止してください。');
     const token = generation, operation = {}; busy = operation;
@@ -679,7 +684,7 @@ export function createEngine({onProgress = () => {}, liveCardIds = []} = {}) {
       } else regions = 1;
       enter('retrieve');
       report('保存済みのカード画像と照合しています', 0.22);
-      const shortlist = await retrieve(index, queries, valid, yieldStep);
+      const shortlist = await retrieve(index, queries, valid, yieldStep, allowedCardIds);
       enter('verify');
       matcher = {classic: new cv.BFMatcher(cv.NORM_HAMMING, false), fast: checkedMatcher(), usedFast: false, usedClassic: false, liveCardIds: liveIds};
       const verified = [];
