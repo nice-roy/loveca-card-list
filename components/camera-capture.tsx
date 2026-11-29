@@ -23,6 +23,8 @@ export function CameraCapture({ arrangement, onArrangement, session, onResults, 
   const { count, index } = arrangement;
   const [layouts, setLayouts] = useState<Record<number, Layout[]>>(knownLayouts);
   const splitGrid = useRef<((box: Box, columns: number, rows: number, count: number) => Box[]) | null>(null);
+  const outerBox = useRef<Box | null>(null);
+  const photoFrame = useRef<HTMLDivElement>(null);
   const photo = useRef<HTMLCanvasElement>(null), video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const generation = useRef(0), locked = useRef(false);
@@ -35,6 +37,9 @@ export function CameraCapture({ arrangement, onArrangement, session, onResults, 
   const [failed, setFailed] = useState(false);
   const down = useRef<Point | null>(null);
   const layout = layouts[count]?.[index] || [3, 2];
+  useEffect(() => {
+    if (photoSize) photoFrame.current?.scrollIntoView({ block: 'center' });
+  }, [photoSize]);
   useEffect(() => {
     let active = true;
     Promise.all([engineModule('grid-config'), engineModule('grid-regions')]).then(([a, b]) => {
@@ -101,7 +106,22 @@ export function CameraCapture({ arrangement, onArrangement, session, onResults, 
     } catch (err) { if (ticket === generation.current) setMessage(err instanceof Error && err.message.startsWith('24MP') ? err.message : '写真を開けませんでした。JPEGまたはPNGの写真を選んでください。'); }
     finally { URL.revokeObjectURL(url); }
   }
-  function resetBoxes() { setBoxes([]); setTarget(null); setCorner(null); setOutline(null); setFailed(false); down.current = null; }
+  function editBox(index: number | null) {
+    setTarget(index); setCorner(null); setOutline(null); down.current = null;
+  }
+  function resetBoxes() { outerBox.current = null; setBoxes([]); editBox(null); setFailed(false); }
+  function divide(box: Box, [cols, rows]: Layout, size: number) {
+    if (!splitGrid.current) throw Error('枠を準備しています。少し待ってもう一度試してください。');
+    return splitGrid.current(box, cols, rows, size).map((b, i) => ({ ...b, id: 'card-' + i }));
+  }
+  function changeArrangement(next: Arrangement) {
+    const grid = layouts[next.count]?.[next.index];
+    if (outerBox.current && grid) {
+      try { setBoxes(divide(outerBox.current, grid, next.count)); editBox(null); }
+      catch (err) { setMessage((err as Error).message); return; }
+    } else resetBoxes();
+    setFailed(false); setMessage(''); onArrangement(next);
+  }
   function point(event: PointerEvent<SVGSVGElement>) {
     const rect = event.currentTarget.getBoundingClientRect(), canvas = photo.current!;
     return { x: canvas.width * Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)), y: canvas.height * Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)) };
@@ -112,6 +132,17 @@ export function CameraCapture({ arrangement, onArrangement, session, onResults, 
     setOutline(null);
     const touch = event.pointerType === 'touch';
     const tap = Math.hypot(start.x - end.x, start.y - end.y) * event.currentTarget.getBoundingClientRect().width / photo.current!.width < (touch ? 9 : 5);
+    if (boxes.length && target === null) {
+      if (tap) {
+        for (let i = boxes.length - 1; i >= 0; i--) {
+          const b = boxes[i];
+          if (start.x >= b.x && start.x <= b.x + b.width && start.y >= b.y && start.y <= b.y + b.height) {
+            editBox(i); setMessage(''); break;
+          }
+        }
+      }
+      return;
+    }
     if (touch && !tap) return;
     if (tap && !corner) { setCorner(start); return; }
     const first = tap ? corner! : start;
@@ -119,7 +150,9 @@ export function CameraCapture({ arrangement, onArrangement, session, onResults, 
     const box = { id: 'manual', x: Math.min(first.x, end.x), y: Math.min(first.y, end.y), width: Math.abs(first.x - end.x), height: Math.abs(first.y - end.y) };
     try {
       if (Math.min(box.width, box.height) < 20) throw Error('枠が小さすぎます。もう一度囲んでください。');
-      if (target === null) setBoxes(splitGrid.current!(box, layout[0], layout[1], count).map((b, i) => ({ ...b, id: 'card-' + i })));
+      if (target === null) {
+        setBoxes(divide(box, layout, count)); outerBox.current = box;
+      }
       else setBoxes(previous => previous.map((b, i) => i === target ? { ...box, id: b.id } : b));
       setTarget(null); setMessage('');
     } catch (err) { setMessage((err as Error).message); }
@@ -152,8 +185,8 @@ export function CameraCapture({ arrangement, onArrangement, session, onResults, 
   return <>
     <fieldset hidden={preview} disabled={busy} aria-label="照合対象">{children}</fieldset>
     <fieldset hidden={preview} disabled={busy}><legend>カードの並べ方</legend><div className="cam-line">
-      <label>撮る枚数<select value={count} onChange={e => { onArrangement({ count: +e.target.value, index: 0 }); resetBoxes(); }}>{Array.from({ length: 20 }, (_, i) => <option key={i} value={i + 1}>{i + 1}枚</option>)}</select></label>
-      <label>並べ方<select disabled={!layouts[count]} value={index} onChange={e => { onArrangement({ count, index: +e.target.value }); resetBoxes(); }}>{layouts[count]?.map(([cols, rows], i) => <option key={i} value={i}>横{cols}枚 × 縦{rows}段</option>)}</select></label>
+      <label>撮る枚数<select value={count} onChange={e => changeArrangement({ count: +e.target.value, index: 0 })}>{Array.from({ length: 20 }, (_, i) => <option key={i} value={i + 1}>{i + 1}枚</option>)}</select></label>
+      <label>並べ方<select disabled={!layouts[count]} value={index} onChange={e => changeArrangement({ count, index: +e.target.value })}>{layouts[count]?.map(([cols, rows], i) => <option key={i} value={i}>横{cols}枚 × 縦{rows}段</option>)}</select></label>
     </div></fieldset>
     <div className="cam-line" hidden={preview}>{window.isSecureContext && typeof navigator.mediaDevices?.getUserMedia === 'function'
       ? <button type="button" disabled={busy} onClick={openCamera}>カメラで撮る</button>
@@ -164,18 +197,19 @@ export function CameraCapture({ arrangement, onArrangement, session, onResults, 
       <div className="cam-shutter"><button className="cam-primary" onClick={() => { const v = video.current!; if (v.videoWidth) installPhoto(v, v.videoWidth, v.videoHeight); }}>この写真を使う</button><button onClick={stopCamera}>カメラを閉じる</button></div>
     </section>
     <div hidden={!photoSize || preview}>
-      <p>{target !== null ? (target + 1) + '番のカードの左上と右下を順に選んでください。' : boxes.length ? '枠を確認してください。直すときは下の番号を選びます。' : 'カード全体の左上と右下を順に選んでください。'}</p>
-      <div className="cam-photo"><canvas ref={photo} /><svg role="img" aria-label="カードの範囲" viewBox={'0 0 ' + (photoSize?.width || 300) + ' ' + (photoSize?.height || 150)} preserveAspectRatio="none"
-        onPointerDown={e => { if (e.isPrimary && !busy && (!boxes.length || target !== null)) { down.current = point(e); e.currentTarget.setPointerCapture(e.pointerId); } }}
-        onPointerMove={e => { if (e.isPrimary && e.pointerType !== 'touch' && down.current) setOutline({ start: corner || down.current, end: point(e) }); }}
+      <p>{target !== null ? (target + 1) + '番のカードの左上と右下を順に選んでください。' : boxes.length ? '直したいカードの枠か、下の番号を選んでください。' : count + '枚すべてを囲むように、左上と右下を順に選んでください。'}</p>
+      <div className="cam-photo" ref={photoFrame} style={photoSize ? { width: `min(100%, ${64 * photoSize.width / photoSize.height}dvh)` } : undefined}><canvas ref={photo} /><svg role="img" aria-label="カードの範囲" viewBox={'0 0 ' + (photoSize?.width || 300) + ' ' + (photoSize?.height || 150)} preserveAspectRatio="none"
+        onPointerDown={e => { if (e.isPrimary && !busy) { down.current = point(e); e.currentTarget.setPointerCapture(e.pointerId); } }}
+        onPointerMove={e => { if (e.isPrimary && e.pointerType !== 'touch' && down.current && (!boxes.length || target !== null)) setOutline({ start: corner || down.current, end: point(e) }); }}
         onPointerCancel={() => { down.current = null; setOutline(null); }} onPointerUp={finishBox}>
         {boxes.map((b, i) => <g key={b.id}><rect x={b.x} y={b.y} width={b.width} height={b.height} className={target === i ? 'active' : ''}/><text x={b.x + b.width * .04} y={b.y + b.height * .18} fontSize={Math.max(14, Math.min(b.width, b.height) * .16)}>{i + 1}</text></g>)}
         {outline && <rect className="active" x={Math.min(outline.start.x, outline.end.x)} y={Math.min(outline.start.y, outline.end.y)} width={Math.abs(outline.start.x - outline.end.x)} height={Math.abs(outline.start.y - outline.end.y)}/>}
         {corner && <circle cx={corner.x} cy={corner.y} r={Math.max(5, (photo.current?.width || 0) / 100)} fill="#fc566e"/>}
       </svg></div>
       {!boxes.length && <button className="cam-rotate" type="button" disabled={busy} onClick={rotatePhoto}>写真を右に90°回転</button>}
-      {boxes.length > 0 && <div className="cam-line cam-targets">{boxes.map((b, i) => <button key={b.id} disabled={busy} aria-pressed={target === i} aria-label={(i + 1) + '番の枠を直す'} onClick={() => { setTarget(i); setCorner(null); }}>{i + 1}</button>)}<button disabled={busy} onClick={resetBoxes}>全体を囲み直す</button></div>}
-      {boxes.length === count && !busy && <button className="cam-primary" onClick={recognize}>{count}枚を照合</button>}
+      {boxes.length > 0 && <div className="cam-line cam-targets">{boxes.map((b, i) => <button key={b.id} disabled={busy} aria-pressed={target === i} aria-label={(i + 1) + '番の枠を直す'} onClick={() => { editBox(i); photoFrame.current?.scrollIntoView({ block: 'center' }); }}>{i + 1}</button>)}<button disabled={busy} onClick={resetBoxes}>全体を囲み直す</button></div>}
+      {target !== null && <button onClick={() => editBox(null)}>枠の修正をやめる</button>}
+      {boxes.length === count && !busy && <button className="cam-primary" disabled={target !== null} onClick={recognize}>{count}枚を照合</button>}
     </div>
     <p role="status">{message}</p>{busy && <button onClick={cancel}>照合を中止</button>}
     {failed && !busy && boxes.length === count && <button onClick={() => onResults(boxes.map((b, i) => ({ number: i + 1, thumb: thumbnail(photo.current!, b), options: [], id: '', qty: 1, excluded: false })))}>この写真のカードを手動で探す</button>}
