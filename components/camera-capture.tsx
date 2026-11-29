@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { engineModule, type Box, type CameraSession, type ScanTiming } from './camera-session';
 
 type Point = { x: number; y: number };
@@ -7,6 +7,7 @@ type Layout = [number, number];
 let knownLayouts: Record<number, Layout[]> = {};
 export type Arrangement = { count: number; index: number };
 type Props = {
+  children: ReactNode; allowedCardIds?: Set<string>;
   arrangement: Arrangement; onArrangement: (value: Arrangement) => void;
   session: CameraSession; onResults: (rows: CameraRow[], timing?: ScanTiming) => void; onDirty: (value: boolean) => void;
 };
@@ -18,7 +19,7 @@ function thumbnail(photo: HTMLCanvasElement, region: Box) {
   thumb.getContext('2d')!.drawImage(photo, region.x, region.y, region.width, region.height, 0, 0, thumb.width, thumb.height);
   return thumb.toDataURL('image/jpeg', 0.8);
 }
-export function CameraCapture({ arrangement, onArrangement, session, onResults, onDirty }: Props) {
+export function CameraCapture({ arrangement, onArrangement, session, onResults, onDirty, children, allowedCardIds }: Props) {
   const { count, index } = arrangement;
   const [layouts, setLayouts] = useState<Record<number, Layout[]>>(knownLayouts);
   const splitGrid = useRef<((box: Box, columns: number, rows: number, count: number) => Box[]) | null>(null);
@@ -132,7 +133,7 @@ export function CameraCapture({ arrangement, onArrangement, session, onResults, 
       const { engine, setupMs } = await session.prepare(status => { if (generation.current === ticket) setMessage(status); });
       if (generation.current !== ticket) return;
       const ready = performance.now();
-      const data = await engine.recognizeRegions(photo.current!, boxes);
+      const data = await engine.recognizeRegions(photo.current!, boxes, { allowedCardIds });
       const matched = performance.now();
       if (generation.current !== ticket) return;
       const rows = data.regions.map((r, i) => ({
@@ -149,6 +150,7 @@ export function CameraCapture({ arrangement, onArrangement, session, onResults, 
     locked.current = false; setBusy(false); setMessage('照合を中止しました。枠はそのまま使えます。');
   }
   return <>
+    <fieldset hidden={preview} disabled={busy} aria-label="照合対象">{children}</fieldset>
     <fieldset hidden={preview} disabled={busy}><legend>カードの並べ方</legend><div className="cam-line">
       <label>撮る枚数<select value={count} onChange={e => { onArrangement({ count: +e.target.value, index: 0 }); resetBoxes(); }}>{Array.from({ length: 20 }, (_, i) => <option key={i} value={i + 1}>{i + 1}枚</option>)}</select></label>
       <label>並べ方<select disabled={!layouts[count]} value={index} onChange={e => { onArrangement({ count, index: +e.target.value }); resetBoxes(); }}>{layouts[count]?.map(([cols, rows], i) => <option key={i} value={i}>横{cols}枚 × 縦{rows}段</option>)}</select></label>

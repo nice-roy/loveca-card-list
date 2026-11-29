@@ -90,7 +90,7 @@ export function createMultiEngine({onProgress=()=>{},liveCardIds=[]}={}){
       check();return {...result,limit:DETECTION_LIMITS.maxRegions,timingsMs:{total:Math.round(performance.now()-started)}};
     }finally{if(operation===job){operation=undefined;phase='';}}
   }
-  async function recognizeRegions(input,supplied,{onRegion=()=>{}}={}){
+  async function recognizeRegions(input,supplied,{onRegion=()=>{},allowedCardIds}={}){
     available();const regions=validateRegions(input,supplied);
     const token=generation,job={};operation=job;phase='recognize';regionTotal=regions.length;
     const started=performance.now(),results=[];
@@ -106,7 +106,7 @@ export function createMultiEngine({onProgress=()=>{},liveCardIds=[]}={}){
         let out,parts;
         try{
           await recognitionYield(addWait);check();
-          const result=await base.recognize(crop,{wholeCard:true});parts=result.timingsMs;check();
+          const result=await base.recognize(crop,{wholeCard:true,allowedCardIds});parts=result.timingsMs;check();
           out={region,candidates:result.candidates,additionalCandidates:result.additionalCandidates,status:result.status,warnings:result.warnings,diagnostics:result.diagnostics,requiresUserConfirmation:true,registrationEnabled:false};
         }catch(error){
           if(error.code==='VISUAL_TIMEOUT')parts=error.timingsMs;

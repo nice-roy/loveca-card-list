@@ -1081,7 +1081,7 @@ export default function Home() {
       <p className="scope-note">メンバー＋ライブカード</p>
       {cameraEnabled && <Button onClick={() => window.location.assign('/camera/')} type="button" variant="outline">写真から所持に追加</Button>}
     </div></header>
-    {CameraInventory && cameraOpen && <Suspense fallback={<p role="status">撮影画面を開いています。</p>}><CameraInventory cards={cards} inventory={inventory} onCommit={addPhotographedCards} onClose={() => window.location.replace('/')} /></Suspense>}
+    {CameraInventory && cameraOpen && <Suspense fallback={<p role="status">撮影画面を開いています。</p>}><CameraInventory cards={cards} products={references.products} inventory={inventory} onCommit={addPhotographedCards} onClose={() => window.location.replace('/')} /></Suspense>}
 
     <section className="intro" id="top"><div>
       <p className="eyebrow"><Sparkles /> LOVE LIVE! OFFICIAL CARD GAME</p>

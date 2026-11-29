@@ -21,6 +21,11 @@
 .cam-summary > .cam-bulk { border-top: 0; padding-top: 0; }
 .cam-quantity label { margin-bottom: 4px; }
 .cam-rotate { margin-top: 10px; }
+.cam-products summary { cursor: pointer; padding: 10px 0; }
+.cam-products section { margin-top: 12px; }
+.cam-product-list { max-height: min(42dvh, 22rem); overflow-y: auto; }
+.camera-dialog .cam-products label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.camera-dialog .cam-products input { flex: none; width: 20px; height: 20px; min-height: 0; padding: 0; }
 .camera-dialog button { touch-action: manipulation; }
 .cam-stepper { display: inline-grid; grid-template-columns: 44px 3.2rem 44px; }
 .camera-dialog .cam-stepper > * { width: 100%; min-height: 44px; border-radius: 0; text-align: center; }
