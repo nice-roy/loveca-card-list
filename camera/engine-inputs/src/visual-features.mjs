@@ -1,10 +1,8 @@
 // Shared, deterministic reference/query extraction. No network, OCR, or image storage.
-// JSON shape: {version:1,width,height,count,coarse:number[768],
+// JSON shape: {version:1,width,height,count,
 //   keypoints:number[count*2], descriptors:string (base64 count*32 ORB bytes)}.
 // Coordinates are integer pixels in the aspect-preserving, maxEdge-sized image.
-// coarse is a 16x16 RGB thumbnail for retrieval/fallback ranking; it is never displayed.
 export const FEATURE_VERSION = 1;
-export const COARSE_EDGE = 16;
 
 export function bytesToBase64(bytes) {
   let binary = '';
@@ -29,13 +27,6 @@ export function extractFeatures(cv, input, {maxFeatures = 400, maxEdge = 720} = 
   const ctx = canvas.getContext('2d', {willReadFrequently: true});
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(input, 0, 0, canvas.width, canvas.height);
-  const thumb = document.createElement('canvas');
-  thumb.width = thumb.height = COARSE_EDGE;
-  const thumbCtx = thumb.getContext('2d', {willReadFrequently: true});
-  thumbCtx.drawImage(canvas, 0, 0, COARSE_EDGE, COARSE_EDGE);
-  const rgba = thumbCtx.getImageData(0, 0, COARSE_EDGE, COARSE_EDGE).data;
-  const coarse = [];
-  for (let i = 0; i < rgba.length; i += 4) coarse.push(rgba[i], rgba[i + 1], rgba[i + 2]);
   const owned = [];
   const own = value => {owned.push(value); return value;};
   try {
@@ -53,9 +44,9 @@ export function extractFeatures(cv, input, {maxFeatures = 400, maxEdge = 720} = 
       point.delete?.();
     }
     return {version: FEATURE_VERSION, width: canvas.width, height: canvas.height,
-      count, coarse, keypoints, descriptors: bytesToBase64(descriptors.data)};
+      count, keypoints, descriptors: bytesToBase64(descriptors.data)};
   } finally {
     for (let i = owned.length - 1; i >= 0; i--) owned[i].delete();
-    canvas.width = canvas.height = thumb.width = thumb.height = 0;
+    canvas.width = canvas.height = 0;
   }
 }

@@ -1,3 +1,4 @@
+import {cropSmallCard,enlargeSmallCard} from './card-sampling.mjs';
 // Region-by-region visual recognition using one private, local reference index.
 // This module performs no network requests and writes no images or inventory.
 import {createEngine,loadCV,recognitionYield,emptyVerifyDetail,LIMITS as SINGLE_LIMITS} from './image-engine.mjs';
@@ -39,11 +40,21 @@ export function validateRegions(input,regions){
     return result;
   });
 }
-function cropRegion(cv,input,region){
+function needsPortableSampling(region) {
+  if (Math.max(region.width,region.height) >= 740) return false;
+  const coordinates = [region.x,region.y,region.width,region.height];
+  if (coordinates.some(value => Math.abs(value - Math.round(value)) > 1e-6)) return true;
+  if (!region.points) return false;
+  const {x,y,width,height} = region;
+  const corners = [[x,y],[x+width,y],[x+width,y+height],[x,y+height]];
+  return region.points.some((point,i) => Math.abs(point.x-corners[i][0]) > 1e-6 ||
+    Math.abs(point.y-corners[i][1]) > 1e-6);
+}
+function cropRegion(cv,input,region,portable){
   const local=document.createElement('canvas'),scale=Math.min(1,SINGLE_LIMITS.processingEdge/Math.max(region.width,region.height));
   local.width=Math.max(1,Math.round(region.width*scale));local.height=Math.max(1,Math.round(region.height*scale));
   const sx=local.width/region.width,sy=local.height/region.height;
-  local.getContext('2d',{willReadFrequently:true}).drawImage(input,region.x,region.y,region.width,region.height,0,0,local.width,local.height);
+  if (portable) cropSmallCard(input,local,region); else local.getContext('2d',{willReadFrequently:true}).drawImage(input,region.x,region.y,region.width,region.height,0,0,local.width,local.height);
   if(!region.points)return local;
   const points=region.points.map(p=>({x:(p.x-region.x)*sx,y:(p.y-region.y)*sy}));
   const width=Math.max(20,Math.round((distance(points[0],points[1])+distance(points[2],points[3]))/2));
@@ -101,12 +112,24 @@ export function createMultiEngine({onProgress=()=>{},liveCardIds=[]}={}){
     try{
       for(let i=0;i<regions.length;i++){
         check();regionIndex=i;report(`${i+1}/${regions.length}枚目を照合しています`,i/regions.length);
-        const begin=performance.now(),region=regions[i],crop=cropRegion(cv,input,region);
+        const begin=performance.now(),region=regions[i],portable=needsPortableSampling(region),crop=cropRegion(cv,input,region,portable);
         const cropMs=performance.now()-begin, waitBefore=yieldWait;
         let out,parts;
         try{
           await recognitionYield(addWait);check();
-          const result=await base.recognize(crop,{wholeCard:true,allowedCardIds});parts=result.timingsMs;check();
+          // Give small cards enough pixels for the matcher’s fixed-size descriptor window.
+          const edge=Math.max(crop.width,crop.height);
+          let detail=crop;
+          if(edge<740){
+            const scale=Math.min(3,740/edge);
+            detail=document.createElement('canvas');
+            detail.width=Math.round(crop.width*scale);detail.height=Math.round(crop.height*scale);
+            if (portable) enlargeSmallCard(crop,detail); else detail.getContext('2d',{willReadFrequently:true}).drawImage(crop,0,0,detail.width,detail.height);
+          }
+          let result;
+          try{result=await base.recognize(detail,{wholeCard:true,allowedCardIds});}
+          finally{if(detail!==crop){detail.width=detail.height=0;}}
+          parts=result.timingsMs;check();
           out={region,candidates:result.candidates,additionalCandidates:result.additionalCandidates,status:result.status,warnings:result.warnings,diagnostics:result.diagnostics,requiresUserConfirmation:true,registrationEnabled:false};
         }catch(error){
           if(error.code==='VISUAL_TIMEOUT')parts=error.timingsMs;

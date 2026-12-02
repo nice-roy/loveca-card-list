@@ -13,13 +13,6 @@ const pins = JSON.parse(await readFile(new URL('./camera-inputs.json', import.me
 const entriesPerPart = 400;
 const assetLimit = 25 * 1024 * 1024;
 
-function allowSameOriginSession(bytes) {
-  const code = bytes.toString('utf8');
-  const marker = "credentials: 'omit'";
-  if (code.split(marker).length !== 2) throw Error('Unexpected camera asset request');
-  return code.replace(marker, "credentials: 'same-origin'");
-}
-
 await build({
   root,
   mode: 'production',
@@ -45,14 +38,6 @@ await build({
           for (let i = 0; i < partCount; i++) {
             emit('data/reference-' + i + '.json', JSON.stringify(entries.slice(i * entriesPerPart, (i + 1) * entriesPerPart)));
           }
-        } else if (name === 'src/image-engine.mjs') {
-          const original = allowSameOriginSession(bytes);
-          const marker = 'const json = await response.json();';
-          if (original.split(marker).length !== 2) throw Error('Cannot identify index reader');
-          emit(name, "import { readCameraIndex } from './read-camera-index.mjs';\n" +
-            original.replace(marker, 'const json = await readCameraIndex(response, url, controller.signal);'));
-        } else if (name === 'src/live-assets.mjs') {
-          emit(name, allowSameOriginSession(bytes));
         } else if (name === 'vendor/opencv/opencv.js') {
           // The pinned Embind build constructs forwarding functions
           // from strings. Static closures keep the same receiver/arguments
