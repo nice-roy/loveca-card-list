@@ -1,4 +1,4 @@
 # Keep the verified bytes across Windows and Linux checkouts.
-camera/engine-inputs/** -text
+camera/engine-inputs/** -text whitespace=trailing-space,space-before-tab,cr-at-eol
 scripts/opencv-static-bindings.mjs text eol=lf
 scripts/read-camera-index.mjs text eol=lf

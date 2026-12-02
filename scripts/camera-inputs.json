@@ -1,15 +1,16 @@
 {
   "src/grid-config.mjs": "c14afc51e8998ac31480676639da40b3373ab3e02f89ab275ac75c757e7c1efc",
   "src/grid-regions.mjs": "ac024ef5e8e178e14083c8e79999258b02887e9aac369654711f5cb2c4f001cc",
-  "src/image-engine.mjs": "ec4192bb71b1b9d2d89ac70fffb09e717d2985b064bd918bfe6d395878d88996",
-  "src/visual-features.mjs": "3b98c661dde064ca88bb8911bd53ace721498889e7e349f600b8d5c78865455b",
-  "src/multi-engine.mjs": "e46b626fde5908e038f89f417bd3a97dd3f84d9a40f62a221e82d1e9e6256936",
+  "src/image-engine.mjs": "ff64c58c5988172bbfe91286958feab435e597159a1df8ae49e253d50e85c79f",
+  "src/visual-features.mjs": "d8c44453af4b2a8467cfda66b7b853ffab7c31b497ddec8a2c318236989d5f01",
+  "src/multi-engine.mjs": "0fb30a9178e9b5785f24166424f5adcbaeb0353261247c80aee7e54a94acd50e",
   "src/region-detector.mjs": "b5c6102f5a9bcf40d6b25b55e6f91ecffce4a41ffdf9fc2263f82200177cdcbc",
-  "data/reference-index.json": "c625fd8a2f53bf39bba378d9b645752099526845e487ed09959300499c7a07c9",
+  "data/reference-index.json": "e579159c15c6071440be118f8e6cd9d3605be6f65e2a291b593511594c5fcc80",
   "vendor/opencv/opencv.js": "bd0c3e6448043de04f6a64a12cb7b759f78c3ab8f7c35c9f2e0f71c88bb17103",
-  "src/live-signals.mjs": "24086f8a9e4ca251e2069eafdcef9310020c6040ce610503100989a0d2c290df",
-  "src/live-candidates.mjs": "eb02d1a16e67624af9f85930ea41e7398b533fea679d72848e5f101c027aba9c",
-  "src/live-assets.mjs": "8225ad48c1b92f666fd6f0cb2afe104c09b1f1c4e031163837a9f02f03c8c315",
-  "data/live-signals-model.json": "4f30de02b4ac2bdcd81e0840cfdf045958f0417edfd1a5f045b464b4fee7cfa4",
-  "licenses/OPENCV-JS.txt": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+  "licenses/OPENCV-JS.txt": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+  "src/live-art.mjs": "c4baf8e3f52577ec9da2989af7728563108d23df8fd4f1361bb64afa75816a1b",
+  "src/card-sampling.mjs": "984375f2f880474f89bd15bfe6b9fc4f4f0b21ea6bbc9dba5d1df6c37075b614",
+  "src/retrieval-wasm.mjs": "746e3e27c542beadfe7b0a233d0e6891e528c1cf61afb2a707d649d10e72c411",
+  "src/bucket-kernel.mjs": "8f1317ac649bc18ff8cf2565240e26252b63fd752a531c172ccb745dcf7aab55",
+  "data/live-art-points.json": "644f5ca2016a02e61bf3cb997b29bc583f1f567bb17d7e6d0c7e00fe7a9075c1"
 }
