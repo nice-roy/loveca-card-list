@@ -1,4 +1,4 @@
-export type CardType = 'member' | 'live';
+export type CardType = 'member' | 'live' | 'energy';
 export type SortKey =
   | 'cardNumberAsc'
   | 'cardNumberDesc'

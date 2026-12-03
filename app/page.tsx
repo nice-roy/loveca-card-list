@@ -5,6 +5,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { Addition } from '@/components/camera-inventory';
 import { ArrowUpDown, Bot, Bookmark, Check, ChevronDown, Copy, ExternalLink, Layers3, ListPlus, Minus, Plus, RotateCcw, Search, SlidersHorizontal, Sparkles, Trash2, X } from 'lucide-react';
 import cardsJson from './data/cards.json';
+import energyRows from './data/energy.json';
+import { energyCatalog } from '@/lib/energy-catalog';
 import livePurchaseLinksJson from './data/live-purchase-links.json';
 import duoPurchaseLinksJson from './data/duo-purchase-links.json';
 import bp08PurchaseLinksJson from './data/bp08-purchase-links.json';
@@ -42,17 +44,19 @@ import { applyAuditedPurchaseLinks, type AuditedPurchaseLink } from '@/lib/purch
 import { clearSyncConnectionStorage, CloudSyncError, createSyncBaseline, createCloudSync, formatSyncCode, getSyncApiUrl, isSyncPayloadDirty, loadCloudSync, loadCloudSyncHistory, normalizeSyncBaseline, normalizeSyncCode, normalizeSyncMetadata, restoreCloudSyncHistory, saveCloudSync, SYNC_BASELINE_STORAGE_KEY, SYNC_CODE_STORAGE_KEY, SYNC_META_STORAGE_KEY, type SyncBaseline, type SyncHistorySummary, type SyncMetadata } from '@/lib/cloud-sync';
 import { getCloudSyncEntryStatus } from '@/lib/cloud-sync-status';
 
-const cards = applyAuditedPurchaseLinks(applyAuditedCardCorrections(applyAuditedLiveHearts(cardsJson as Card[], liveHeartsJson as LiveHeartRecord[])), [...livePurchaseLinksJson, ...duoPurchaseLinksJson, ...bp08PurchaseLinksJson] as AuditedPurchaseLink[]);
+const playableCards = applyAuditedPurchaseLinks(applyAuditedCardCorrections(applyAuditedLiveHearts(cardsJson as Card[], liveHeartsJson as LiveHeartRecord[])), [...livePurchaseLinksJson, ...duoPurchaseLinksJson, ...bp08PurchaseLinksJson] as AuditedPurchaseLink[]);
 const references = referencesJson as ReferenceData;
+const energy = energyCatalog(energyRows, references);
+const cards = [...playableCards, ...energy.cards];
 const selectableGroupIds = new Set(['all', 'other', ...references.groups.filter((group) => group.enabled).map((group) => group.id)]);
 const TOP_GROUP_IDS = ['muse', 'aqours', 'nijigasaki', 'liella', 'hasunosora'] as const;
 const cardsByBuilderId = new Map<string, Card[]>();
-for (const card of cards) {
+for (const card of playableCards) {
   const id = baseCardId(card.cardNumber);
   cardsByBuilderId.set(id, [...(cardsByBuilderId.get(id) ?? []), card]);
 }
 const validBuilderIds = new Set(cardsByBuilderId.keys());
-const validVersionIds = new Set(cards.map((card) => card.id));
+const validVersionIds = new Set(cards.map(card => card.id));
 const versionToBase = new Map(cards.map((card) => [card.id, baseCardId(card.cardNumber)]));
 const PAGE_SIZE = 48;
 const MEMBER_DISPLAY_MODE_STORAGE_KEY = 'loveca-card-list:member-display-mode:v1';
@@ -461,14 +465,14 @@ export default function Home() {
       : item));
   };
   const memberById = useMemo(() => new Map(references.members.map((item) => [item.id, item.label])), []);
-  const productById = useMemo(() => new Map(references.products.map((item) => [item.id, item.label])), []);
+  const productById = useMemo(() => new Map(energy.products.map((item) => [item.id, item.label])), []);
   const selectedMemberIdSet = useMemo(() => new Set(memberIds), [memberIds]);
   const selectedProductIdSet = useMemo(() => new Set(productIds), [productIds]);
   const availableMembers = useMemo(() => references.members.filter((member) => matchesMemberGroupFilter(member, groupId)), [groupId]);
   const memberOptionGroups = useMemo(() => groupMemberOptions(availableMembers, groupId, references.groups, memberDisplayMode), [availableMembers, groupId, memberDisplayMode]);
   const availableProducts = useMemo(() => {
     const availableProductIds = getProductIdsForGroup(groupId);
-    return references.products.filter((product) => availableProductIds.has(product.id)).map(productFilterOption);
+    return energy.products.filter((product) => availableProductIds.has(product.id)).map(productFilterOption);
   }, [groupId]);
   const availableCosts = useMemo(() => numericOptions(cards, groupId, 'cost'), [groupId]);
   const availableScores = useMemo(() => numericOptions(cards, groupId, 'score'), [groupId]);
@@ -1078,16 +1082,16 @@ export default function Home() {
     <div className={`catalog-pane${deckOpen ? ' deck-open' : ''}`}>
     <header className="site-header"><div className="header-inner">
       <a className="brand" href="#top" aria-label="ラブカ 全カードリスト トップ"><span className="brand-mark" aria-hidden="true"><Layers3 /></span><span><strong>ラブカ</strong><small>ALL CARD LIST</small></span></a>
-      <p className="scope-note">メンバー＋ライブカード</p>
+      <p className="scope-note">メンバー・ライブ・エネルギー</p>
       {cameraEnabled && <Button onClick={() => window.location.assign('/camera/')} type="button" variant="outline">写真から所持に追加</Button>}
     </div></header>
-    {CameraInventory && cameraOpen && <Suspense fallback={<p role="status">撮影画面を開いています。</p>}><CameraInventory cards={cards} products={references.products} inventory={inventory} onCommit={addPhotographedCards} onClose={() => window.location.replace('/')} /></Suspense>}
+    {CameraInventory && cameraOpen && <Suspense fallback={<p role="status">撮影画面を開いています。</p>}><CameraInventory cards={playableCards} products={references.products} inventory={inventory} onCommit={addPhotographedCards} onClose={() => window.location.replace('/')} /></Suspense>}
 
     <section className="intro" id="top"><div>
       <p className="eyebrow"><Sparkles /> LOVE LIVE! OFFICIAL CARD GAME</p>
       <h1>すべての出会いを、<br /><em>ひとつのカードリストに。</em></h1>
       <p className="intro-copy">μ&apos;s、Aqours、虹ヶ咲、Liella!、蓮ノ空を中心に、ライバルグループやその他ライブを含む{cards.length}枚を収録しています。</p>
-    </div><div className="total-card" aria-label="登録カード総数"><small>CARDS IN MASTER</small><strong>{cards.length}</strong><span>メンバー {memberTotal} · ライブ {liveTotal}</span></div></section>
+    </div><div className="total-card" aria-label="登録カード総数"><small>CARDS IN MASTER</small><strong>{cards.length}</strong><span>メンバー {memberTotal} · ライブ {liveTotal} · エネルギー {energy.cards.length}</span></div></section>
 
     <section className="workspace" aria-label="カード検索">
       <nav className="group-switcher" aria-label="グループを切り替え">
@@ -1113,12 +1117,12 @@ export default function Home() {
         </div>
         <div aria-label="検索パネル" className={`mobile-panel-section mobile-search-panel${mobileControlPanel === 'search' ? ' mobile-open' : ''}`} id="mobile-search-panel" role="region">
           <div className="mobile-panel-heading"><strong>カード検索</strong><button aria-label="検索を閉じる" onClick={() => setMobileControlPanel(null)} type="button"><X /></button></div>
-          <div className="search-wrap"><Search aria-hidden="true" /><Input aria-label="カード名、カード番号、効果テキストで検索" autoComplete="off" className="search-input" enterKeyHint="search" id="card-search" inputMode="search" name="card-search" onChange={(event) => { setQuery(event.target.value); setVisibleCount(PAGE_SIZE); }} placeholder="カード名・カード番号・効果から検索" type="search" value={query} />{query && <button className="clear-search" onClick={() => setQuery('')} aria-label="検索語を消去"><X /></button>}</div>
+          <div className="search-wrap"><Search aria-hidden="true" /><Input aria-label="カード名、カード番号、効果テキストで検索" autoComplete="off" className="search-input" enterKeyHint="search" id="card-search" inputMode="search" name="card-search" onChange={(event) => { setQuery(event.target.value); setVisibleCount(PAGE_SIZE); }} placeholder="カード名・番号・効果・収録商品で検索" type="search" value={query} />{query && <button className="clear-search" onClick={() => setQuery('')} aria-label="検索語を消去"><X /></button>}</div>
         </div>
         <div className={`select-grid${cardType === 'member' ? ' with-cost-filter' : ''}`}>
           <div aria-label="絞り込みパネル" className={`mobile-panel-section mobile-filter-fields${mobileControlPanel === 'filters' ? ' mobile-open' : ''}`} id="mobile-filter-panel" role="region">
           <div className="mobile-panel-heading"><strong>絞り込み</strong><button aria-label="絞り込みを閉じる" onClick={() => setMobileControlPanel(null)} type="button"><X /></button></div>
-          <div className="filter-field card-type-filter"><span className="filter-label" id="card-type-label">カード種類</span><div aria-labelledby="card-type-label" className="card-type-segment" role="group"><button aria-pressed={cardType === 'all'} className={cardType === 'all' ? 'active' : ''} onClick={() => changeCardType('all')} type="button">すべて</button><button aria-pressed={cardType === 'member'} className={cardType === 'member' ? 'active' : ''} onClick={() => changeCardType('member')} type="button">メンバー</button><button aria-pressed={cardType === 'live'} className={cardType === 'live' ? 'active' : ''} onClick={() => changeCardType('live')} type="button">ライブ</button></div></div>
+          <div className="filter-field card-type-filter"><span className="filter-label" id="card-type-label">カード種類</span><div aria-labelledby="card-type-label" className="card-type-segment" role="group">{(['all', 'member', 'live', 'energy'] as const).map(type => <button key={type} aria-pressed={cardType === type} className={cardType === type ? 'active' : ''} onClick={() => changeCardType(type)} type="button">{{ all: 'すべて', member: 'メンバー', live: 'ライブ', energy: 'エネルギー' }[type]}</button>)}</div></div>
           {cardType !== 'live' && <MultiSelect emptyLabel="すべてのメンバー" id="member-filter" label="メンバー" memberDisplayMode={memberDisplayMode} onChange={updateMemberIds} onMemberDisplayModeChange={setMemberDisplayMode} optionGroups={memberOptionGroups} options={availableMembers} selectedIds={memberIds} />}
           {cardType === 'member' && <MultiSelect key="cost" emptyLabel="すべてのコスト" id="cost-filter" label="コスト" onChange={updateCostIds} options={availableCosts} selectedIds={costIds} />}
           {cardType === 'live' && <MultiSelect key="score" emptyLabel="すべてのスコア" id="score-filter" label="スコア" onChange={updateScoreIds} options={availableScores} selectedIds={scoreIds} />}
@@ -1157,19 +1161,19 @@ export default function Home() {
         const shownOwnedCount = groupIdenticalCards ? ownedTotal : (inventory[card.id] ?? 0);
         const cardSurfacePurchaseLinks = cardlaboLinksForDisplay(isGrouped ? group.cards : [card]);
         return <article className={`card-item ${card.cardType}${shownOwnedCount > 0 ? ' inventory-owned' : ''}`} key={isGrouped ? `${group.baseCardId}:${card.id}` : card.id}>
-          <div className="card-body"><Badge className="type-badge" variant="secondary">{card.cardType === 'member' ? 'MEMBER' : 'LIVE'}</Badge><div className="card-heading"><div><h2>{card.name}</h2><code>{isGrouped ? group.baseCardId : card.cardNumber}</code></div>{card.member && <span className="metric"><small>COST</small>{card.member.cost ?? '—'}</span>}{card.live && <span className="metric score"><small>SCORE</small>{card.live.score ?? '—'}</span>}</div>
+          <div className="card-body"><Badge className="type-badge" variant="secondary">{card.cardType.toUpperCase()}</Badge><div className="card-heading"><div><h2>{card.name}</h2><code>{isGrouped ? group.baseCardId : card.cardNumber}</code></div>{card.member && <span className="metric"><small>COST</small>{card.member.cost ?? '—'}</span>}{card.live && <span className="metric score"><small>SCORE</small>{card.live.score ?? '—'}</span>}</div>
             {isGrouped && <div className="version-summary"><span>バージョン</span>{group.cards.map((version) => <Badge key={version.id} variant="outline">{cardVersion(version.cardNumber) ?? version.cardNumber}</Badge>)}</div>}
-            <p className="product-name">{productIdsInGroup.size === 1 ? productById.get(card.productId) : '収録商品はバージョン別'}</p><dl className="stats">{card.member && <><div><dt>基本ハート</dt><dd><Hearts values={card.member.hearts} /></dd></div><div><dt>ブレードハート</dt><dd><Hearts blade values={card.member.bladeHearts} /></dd></div><div><dt>ブレード</dt><dd>{card.member.yell.count ?? '—'}</dd></div></>}{card.live && <><div><dt>必要ハート</dt><dd><Hearts values={card.live.requiredHearts} /></dd></div><div><dt>ブレードハート</dt><dd><LiveHearts live={card.live} /></dd></div></>}</dl>
+            <p className="product-name">{productIdsInGroup.size === 1 ? productById.get(card.productId) : '収録商品はバージョン別'}</p>{(card.member || card.live) && <dl className="stats">{card.member && <><div><dt>基本ハート</dt><dd><Hearts values={card.member.hearts} /></dd></div><div><dt>ブレードハート</dt><dd><Hearts blade values={card.member.bladeHearts} /></dd></div><div><dt>ブレード</dt><dd>{card.member.yell.count ?? '—'}</dd></div></>}{card.live && <><div><dt>必要ハート</dt><dd><Hearts values={card.live.requiredHearts} /></dd></div><div><dt>ブレードハート</dt><dd><LiveHearts live={card.live} /></dd></div></>}</dl>}
             {card.effectText && <CardEffect name={card.name} number={isGrouped ? group.baseCardId : card.cardNumber} text={card.effectText} />}
             {groupIdenticalCards ? <><div className={`inventory-total${ownedTotal > 0 ? ' owned' : ''}`}><span>所持合計</span><strong>{ownedTotal}</strong><span>枚</span></div>{!isGrouped && <InventoryStepper count={inventory[card.id] ?? 0} label={card.cardNumber} onChange={(count) => updateInventory(card.id, count)} />}</> : <InventoryStepper count={inventory[card.id] ?? 0} label={card.cardNumber} onChange={(count) => updateInventory(card.id, count)} />}
-            <div className="builder-actions"><Button aria-pressed={isCandidate} className={isCandidate ? 'candidate-active' : ''} onClick={() => toggleCandidate(builderId)} size="sm" variant="outline">{isCandidate ? <Check /> : <Bookmark />}{isCandidate ? '候補中' : '候補'}</Button><Button disabled={(deck[builderId] ?? 0) >= MAX_DECK_QUANTITY} onClick={() => updateDeck(builderId, 1)} size="sm"><ListPlus />{(deck[builderId] ?? 0) >= MAX_DECK_QUANTITY ? '4枚採用中' : 'デッキに追加'}</Button></div>
+            {card.cardType !== 'energy' && <div className="builder-actions"><Button aria-pressed={isCandidate} className={isCandidate ? 'candidate-active' : ''} onClick={() => toggleCandidate(builderId)} size="sm" variant="outline">{isCandidate ? <Check /> : <Bookmark />}{isCandidate ? '候補中' : '候補'}</Button><Button disabled={(deck[builderId] ?? 0) >= MAX_DECK_QUANTITY} onClick={() => updateDeck(builderId, 1)} size="sm"><ListPlus />{(deck[builderId] ?? 0) >= MAX_DECK_QUANTITY ? '4枚採用中' : 'デッキに追加'}</Button></div>}
             {isGrouped && <div className="card-links grouped-card-links">{card.officialUrl && <a className="official-link" href={card.officialUrl} target="_blank" rel="noreferrer">公式カード情報 <ExternalLink /></a>}{cardSurfacePurchaseLinks.map((link) => <a className="purchase-link" key={`${link.cardId}:${link.url}`} href={link.url} target="_blank" rel="noopener noreferrer">カードラボで購入{cardSurfacePurchaseLinks.length > 1 ? `（${link.versionLabel}）` : ''} <ExternalLink /></a>)}</div>}
             {isGrouped ? <details className="version-details"><summary>バージョンを見る（{group.cards.length}種）</summary><div className="version-list">{group.cards.map((version) => <section className="version-row" key={version.id}><div><strong>{cardVersion(version.cardNumber) ?? '仕様違い'}</strong><code>{version.cardNumber}</code></div><p><span>レアリティ</span>{version.rarity ?? cardVersion(version.cardNumber) ?? '—'}</p><p><span>収録商品</span>{productById.get(version.productId)}</p><InventoryStepper count={inventory[version.id] ?? 0} label={version.cardNumber} onChange={(count) => updateInventory(version.id, count)} /><div className="card-links">{version.officialUrl && <a className="official-link" href={version.officialUrl} target="_blank" rel="noreferrer">公式カード情報 <ExternalLink /></a>}</div></section>)}</div></details> : <div className="card-links">{card.officialUrl && <a className="official-link" href={card.officialUrl} target="_blank" rel="noreferrer">公式カード情報 <ExternalLink /></a>}{cardSurfacePurchaseLinks.map((link) => <a className="purchase-link" key={`${link.cardId}:${link.url}`} href={link.url} target="_blank" rel="noopener noreferrer">カードラボで購入 <ExternalLink /></a>)}</div>}
           </div></article>;
       })}</div> : <div className="empty-state"><Search /><h2>該当するカードがありません</h2><p>検索語や絞り込み条件を変更してください。</p><Button onClick={resetFilters}>条件をクリア</Button></div>}
       {visibleCount < displayGroups.length && <div className="load-more"><Button size="lg" variant="outline" onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>さらに表示 <span>{Math.min(PAGE_SIZE, displayGroups.length - visibleCount)}種</span></Button></div>}
     </section>
-    <footer><p>非公式ファンメイドカードリスト · エネルギーカードは収録対象外です</p><p>未登録のレアリティは、確認済み情報のみ順次追加します。</p></footer>
+    <footer><p>非公式ファンメイドカードリスト</p><p>未登録のレアリティは、確認済み情報のみ順次追加します。</p></footer>
     </div>
     <Sheet disablePointerDismissal={isDesktopDeck} modal={!isDesktopDeck} onOpenChange={setDeckOpen} open={deckOpen}><SheetTrigger className={`deck-launcher${deckOpen ? ' deck-is-open' : ''}`} aria-label={`デッキを開く、現在${deckTotal}枚`}><ListPlus /><span>デッキ</span><strong>{deckTotal}</strong></SheetTrigger><SheetContent className="deck-sheet" initialFocus={!isDesktopDeck} side="right"><SheetHeader className="deck-header"><SheetTitle>デッキ</SheetTitle><SheetDescription>メンバーはCOST別、ライブはSCORE別に表示しています。</SheetDescription><div className="active-deck-control"><label><span>現在のデッキ</span><NativeSelect value={activeDeckId} onChange={(event) => switchDeck(event.target.value)}>{decks.map((item) => <NativeSelectOption key={item.id} value={item.id}>{item.name}</NativeSelectOption>)}</NativeSelect></label><Button onClick={() => setDeckManagerOpen(true)} size="sm" type="button" variant="outline">デッキ管理</Button></div><div className="deck-total"><span>合計</span><strong>{deckTotal}</strong><span>枚</span></div>{deckEntries.length > 0 && <div className={`deck-shortage-summary${shortageEntries.length ? ' shortage' : ' complete'}`}><div>{shortageEntries.length ? <><strong>不足カード {shortageEntries.length}種類 / 合計{shortageTotal}枚</strong><span>所持数を更新するとすぐ再計算されます</span></> : <><strong><Check /> 必要カードをすべて所持</strong><span>このデッキの不足カードはありません</span></>}</div>{shortageEntries.length > 0 && <Button onClick={() => setShortageDialogOpen(true)} size="sm" type="button" variant="outline">不足カード一覧</Button>}</div>}<div className="deck-copy-actions"><Button onClick={copyDeckRecipe} size="sm" type="button" variant="outline">{copyFeedback === 'recipe' ? <Check /> : <Copy />}{copyFeedback === 'recipe' ? 'コピーしました' : 'デッキレシピをコピー'}</Button><Button onClick={requestAiCopy} size="sm" type="button" variant="outline">{copyFeedback === 'ai' ? <Check /> : <Bot />}{copyFeedback === 'ai' ? 'コピーしました' : 'AI相談用にコピー'}</Button></div><Button className="deck-clear-button" disabled={!deckEntries.length} onClick={() => setDeckClearConfirmOpen(true)} size="sm" type="button" variant="outline"><Trash2 />デッキを空にする</Button>{clearedDeckForUndo && <div aria-live="polite" className="deck-clear-undo"><span>デッキを空にしました</span><Button onClick={undoDeckClear} size="sm" type="button" variant="outline"><RotateCcw />元に戻す</Button></div>}{importedStateForUndo && <div aria-live="polite" className="deck-clear-undo data-import-undo"><span>{importUndoLabel}</span><Button onClick={undoDataImport} size="sm" type="button" variant="outline"><RotateCcw />元に戻す</Button></div>}<p aria-live="polite" className={`copy-feedback${copyFeedback === 'error' ? ' error' : ''}`}>{copyFeedback === 'error' ? 'コピーできませんでした' : copyFeedback ? 'クリップボードにコピーしました' : ''}</p></SheetHeader><div className="deck-scroll">{deckEntries.length ? <>{deckSection('メンバーカード', 'COST', memberDeckGroups)}{deckSection('ライブカード', 'SCORE', liveDeckGroups)}</> : <div className="deck-empty"><ListPlus /><strong>デッキは空です</strong><p>カード一覧の「デッキに追加」から選べます。</p></div>}</div></SheetContent></Sheet>
     <Dialog onOpenChange={setShortageDialogOpen} open={shortageDialogOpen}><DialogContent className="shortage-dialog"><DialogHeader><DialogTitle>不足カード一覧</DialogTitle><DialogDescription>「{activeDeck.name}」を実物で組むために不足しているカードです。所持数は同一baseCardIdの全バージョンを合算しています。</DialogDescription></DialogHeader><div className="shortage-list">{shortageEntries.map((entry) => <section key={entry.id}><div><strong>{entry.card.name}</strong><code>{entry.id}</code></div><dl><div><dt>必要</dt><dd>{entry.quantity}</dd></div><div><dt>所持</dt><dd>{entry.ownedQuantity}</dd></div><div><dt>不足</dt><dd>{entry.shortageQuantity}</dd></div></dl></section>)}</div><DialogFooter className="shortage-footer"><DialogClose render={<Button type="button" variant="outline" />}>閉じる</DialogClose><Button onClick={copyShortageCards} type="button">{shortageCopyFeedback === 'success' ? <Check /> : <Copy />}{shortageCopyFeedback === 'success' ? 'コピーしました' : '不足カードをコピー'}</Button></DialogFooter>{shortageCopyFeedback === 'error' && <p aria-live="polite" className="shortage-copy-error">コピーできませんでした</p>}</DialogContent></Dialog>

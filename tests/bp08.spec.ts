@@ -16,13 +16,13 @@ for (const width of [1365, 390]) {
       external.push(request.url()); return route.abort();
     });
     await page.goto('/');
-    await expect(page.getByLabel('登録カード総数')).toContainText('2054');
+    await expect(page.getByLabel('登録カード総数')).toContainText('2866');
     await page.getByRole('checkbox',{name:'同一カードをまとめる'}).uncheck();
     if (width < 768) await page.getByRole('toolbar',{name:'カード一覧の操作'}).getByRole('button',{name:/^絞り込み/}).click();
     await page.getByRole('button',{name:'収録商品 すべての商品'}).click();
     await page.getByRole('checkbox',{name:'BP8｜ブースターパック まじかる♡とり～と',exact:true}).check();
     await page.keyboard.press('Escape');
-    await expect(page.locator('.result-bar strong')).toHaveText('141');
+    await expect(page.locator('.result-bar strong')).toHaveText('172');
     if (width < 768) await page.getByRole('toolbar',{name:'カード一覧の操作'}).getByRole('button',{name:'検索',exact:true}).click();
     const search = page.getByRole('searchbox',{name:'カード名、カード番号、効果テキストで検索'});
     for (const number of ['LL-bp8-001-R＋','PL!N-bp8-001-P＋','PL!HS-bp8-004-SEC','PL!-bp3-026-SECL','PL!-bp8-020-L','PL!-bp8-025-L']) {
