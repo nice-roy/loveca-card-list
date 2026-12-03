@@ -402,9 +402,9 @@ def http_verify(base, manifest):
         # Same path construction, with the artifact's existing safe-path grammar.
         require(all(re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]*', p)
                     for p in f['path'].split('/')), 'Unsafe HTTP path')
-        path = '/' if f['path'] == 'index.html' else '/' + f['path']
-        if f['path'] == 'camera/index.html':
-            path = '/camera/'
+        path = '/' + f['path']
+        if path.endswith('/index.html'):
+            path = path.removesuffix('index.html')
         with tempfile.TemporaryDirectory(prefix='pages-http-') as directory:
             body_path = Path(directory) / 'body'
             header_path = Path(directory) / 'headers'
