@@ -2,7 +2,23 @@ import {expect, test} from '@playwright/test';
 
 test.beforeEach(async ({page}) => {
   await page.goto('/');
-  await expect(page.getByLabel('登録カード総数')).toContainText('2054');
+  await expect(page.getByLabel('登録カード総数')).toContainText('2866');
+});
+
+test('エネルギーの版を検索して所持数を保存できる', async ({page}) => {
+  const number = 'LL!-bp8-E11-LLE';
+  const type = page.getByRole('button', {name: 'エネルギー', exact: true});
+  const search = page.getByRole('searchbox');
+  const quantity = page.getByLabel(number + 'の所持枚数', {exact: true});
+  await type.click();
+  await search.fill(number);
+  await expect(page.getByRole('article')).toHaveCount(1);
+  await page.getByRole('button', {name: number + 'の所持枚数を1枚増やす'}).click();
+  await expect(quantity).toHaveValue('1');
+  await page.reload();
+  await expect(type).toHaveAttribute('aria-pressed', 'true');
+  await search.fill(number);
+  await expect(quantity).toHaveValue('1');
 });
 
 test('基本表示と「その他」の分類を操作できる', async ({page}) => {
@@ -135,7 +151,7 @@ test('クラウド同期ダイアログを通信なしで開ける', async ({pag
 
 test('Production候補にmock同期UI routeを公開しない', async ({page}) => {
   await page.goto('/sync-ui-preview');
-  await expect(page.getByLabel('登録カード総数')).toContainText('2054');
+  await expect(page.getByLabel('登録カード総数')).toContainText('2866');
   await expect(page.getByRole('heading', {name: 'クラウド同期UI 安全確認'})).toHaveCount(0);
 });
 

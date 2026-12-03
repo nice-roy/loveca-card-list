@@ -11,12 +11,13 @@ export function splitFreewordSearchTerms(query: string) {
 }
 
 /**
- * Normalizes only case and whitespace for free-word comparison.
+ * Normalizes character width, case and whitespace for free-word comparison.
  * Display strings remain untouched; this lets names match with or without
  * half-width, full-width, or repeated spaces.
  */
 export function normalizeFreewordSearchText(value: string) {
   return value
+    .normalize('NFKC')
     .toLocaleLowerCase('ja')
     .replace(/[\s\u3000]+/gu, '');
 }

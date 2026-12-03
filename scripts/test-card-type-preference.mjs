@@ -8,6 +8,6 @@ test('card type preference uses a dedicated, safe value', () => {
   assert.equal(normalizeCardTypeFilter('all'), 'all');
   assert.equal(normalizeCardTypeFilter('member'), 'member');
   assert.equal(normalizeCardTypeFilter('live'), 'live');
-  assert.equal(normalizeCardTypeFilter('energy'), 'all');
+  assert.equal(normalizeCardTypeFilter('energy'), 'energy');
   assert.equal(normalizeCardTypeFilter({ value: 'live' }), 'all');
 });
