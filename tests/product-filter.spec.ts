@@ -1,5 +1,10 @@
 import {expect, test} from '@playwright/test';
-import cards from '../app/data/cards.json' with {type: 'json'};
+import playable from '../app/data/cards.json' with {type: 'json'};
+import energy from '../app/data/energy.json' with {type: 'json'};
+import references from '../app/data/reference-data.json' with {type: 'json'};
+
+const productIds = new Map(references.products.map(product => [product.label, product.id]));
+const cards = [...playable, ...energy.map(card => ({productId: productIds.get(card.expansion_name)}))];
 
 test('収録商品の略号で区別して複数選択・解除できる', async ({page}) => {
   const liella = 'Li-PB1｜プレミアムブースター ラブライブ！スーパースター!!';
