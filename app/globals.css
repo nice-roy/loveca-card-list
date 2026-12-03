@@ -608,3 +608,6 @@ footer { width: min(1440px,calc(100% - 40px)); margin: 56px auto 0; padding: 25p
   .deck-rename-form input { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion:reduce) { * { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+.catalog-footer { align-items: flex-start; gap: 12px 24px; flex-wrap: wrap; }
+.catalog-footer nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.catalog-footer nav a { display: inline-flex; align-items: center; min-height: 32px; color: #79435e; text-decoration: underline; text-underline-offset: .2em; }
