@@ -3,7 +3,7 @@
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { Addition } from '@/components/camera-inventory';
-import { ArrowUpDown, Bot, Bookmark, Check, ChevronDown, Copy, ExternalLink, Layers3, ListPlus, Minus, Plus, RotateCcw, Search, SlidersHorizontal, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowUpDown, Bot, Bookmark, Check, ChevronDown, Copy, ExternalLink, Heart, Layers3, ListPlus, Minus, Plus, RotateCcw, Search, SlidersHorizontal, Sparkles, Trash2, X } from 'lucide-react';
 import cardsJson from './data/cards.json';
 import energyRows from './data/energy.json';
 import { energyCatalog } from '@/lib/energy-catalog';
@@ -1091,7 +1091,14 @@ export default function Home() {
       <p className="eyebrow"><Sparkles /> LOVE LIVE! OFFICIAL CARD GAME</p>
       <h1>すべての出会いを、<br /><em>ひとつのカードリストに。</em></h1>
       <p className="intro-copy">μ&apos;s、Aqours、虹ヶ咲、Liella!、蓮ノ空を中心に、ライバルグループやその他ライブを含む{cards.length}枚を収録しています。</p>
-    </div><div className="total-card" aria-label="登録カード総数"><small>CARDS IN MASTER</small><strong>{cards.length}</strong><span>メンバー {memberTotal} · ライブ {liveTotal} · エネルギー {energy.cards.length}</span></div></section>
+    </div><div className="intro-side">
+      <a className="checker-link" href="https://roroy-no-roy.booth.pm/items/9195644" target="_blank" rel="noopener noreferrer">
+        <Heart aria-hidden="true" />
+        <span><strong>ラブカチェッカー</strong><small>ライブのハート・エールを計算</small></span>
+        <span className="checker-store">BOOTH <ExternalLink aria-hidden="true" /></span>
+      </a>
+      <div className="total-card" aria-label="登録カード総数"><small>CARDS IN MASTER</small><strong>{cards.length}</strong><span>メンバー {memberTotal} · ライブ {liveTotal} · エネルギー {energy.cards.length}</span></div>
+    </div></section>
 
     <section className="workspace" aria-label="カード検索">
       <nav className="group-switcher" aria-label="グループを切り替え">
