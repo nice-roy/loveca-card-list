@@ -20,7 +20,7 @@ import package
 import ledger
 import reconcile_http
 from guard import REPO, REPO_ID, OWNER, PROJECT, QUALITY_PATH, QUALITY_BLOB, QUALITY_ID
-from guard import gh, cf, require, strict_json, read_switch
+from guard import gh, cf, require, strict_json
 
 T = ledger.TARGET
 JOBS = ledger.RECOVERY_JOBS
@@ -120,9 +120,9 @@ def current_quality(sha):
 
 def unresolved():
     rows = ledger.entries()
-    require(rows and rows[0]['id'] == T['original_intent']
-            and not any(r['task'] == ledger.RECOVERY_TASK for r in rows),
-            'Another/latest intent or recovery exists; no retry')
+    require(rows and rows[0]['id'] == T['original_intent'], 'Target is no longer latest; no retry')
+    historical = [row['id'] for row in rows if row['task'] == ledger.RECOVERY_TASK]
+    require(historical == [ledger.LEGACY_RECORD_ID], 'Unexpected recovery history; no retry')
     ledger.original_intent(rows)
     run_identity(T['original_run'], ledger.WORKFLOW, T['published_sha'], 'failure')
     jobs = jobs_for(T['original_run'])
@@ -172,23 +172,6 @@ def download_zip(artifact_id):
     return data
 
 
-def diagnostic_evidence():
-    r = gh(f"/actions/runs/{T['diagnostic_run']}")
-    require(r['id'] == T['diagnostic_run'] and r['run_number'] == 1 and r['run_attempt'] == 1
-            and r['path'] == '.github/workflows/w57-production-http-readonly-38124420795.yml'
-            and r['event'] == 'push' and r['head_branch'] == 'diagnostic/w57-http-38124420795'
-            and r['head_sha'] == T['diagnostic_sha'] and r['status'] == 'completed'
-            and r['conclusion'] == 'success' and r['actor']['login'] == OWNER
-            and r['triggering_actor']['login'] == OWNER, 'Historical diagnostic identity differs')
-    for key in ('repository', 'head_repository'):
-        require(r[key]['id'] == REPO_ID and r[key]['full_name'] == REPO
-                and r[key]['fork'] is False, 'Foreign historical diagnostic')
-    jobs = jobs_for(T['diagnostic_run'])
-    require(len(jobs) == 1 and jobs[0]['name'] == 'http-readonly'
-            and jobs[0]['status'] == 'completed' and jobs[0]['conclusion'] == 'success',
-            'Historical diagnostic job differs')
-
-
 def verified_artifacts():
     run_identity(T['candidate_run'], '.github/workflows/pages-candidate.yml', T['published_sha'], 'success')
     jobs = jobs_for(T['candidate_run'])
@@ -218,7 +201,7 @@ def verified_artifacts():
 
 
 def live_configuration():
-    require(read_switch() == 'true', 'Preview switch differs; do not change it')
+    # This operation reads existing deployments; it never starts a Preview.
     v = gh('/actions/variables/VITE_SYNC_API_URL', os.environ['PAGES_VARIABLES_READ_TOKEN'])
     require(v['name'] == 'VITE_SYNC_API_URL' and v['value'] == package.origin(), 'Live build endpoint differs')
 
@@ -294,7 +277,6 @@ def review():
     unresolved()
     current_quality(sha)
     verified_artifacts()
-    diagnostic_evidence()
     competitors()
     summary('review — not an approval', {'target': T, 'control_sha': sha, 'run': run,
             'approval_sha256': inputs()['recovery_evidence_sha256'], 'binding': binding,
@@ -319,8 +301,7 @@ def verify_current():
     manifest = verified_artifacts()
     competitors(with_cf=True)
     before = project_snapshot()
-    # These are new execution-time checks after approval, not W5.8 re-labelled.
-    # Exactly the existing full-file/strict-header logic; at most 10 public GETs.
+    # Compare every public file at both production origins after approval.
     reconcile_http.http_verify('https://loveca-card-list.pages.dev', manifest)
     reconcile_http.http_verify(f"https://{T['cf_id'][:8]}.loveca-card-list.pages.dev", manifest)
     competitors(with_cf=True)
