@@ -1185,6 +1185,7 @@ export default function Home() {
       <nav aria-label="サイト案内">
         <a href="https://roroy-no-roy.booth.pm/items/9195644" target="_blank" rel="noopener noreferrer">ラブカチェッカー（BOOTH）</a>
         <a href="/guide/">このサイトについて・使い方</a>
+        <a href="/privacy/">プライバシーポリシー</a>
       </nav>
     </footer>
     </div>
