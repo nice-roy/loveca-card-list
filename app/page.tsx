@@ -1091,6 +1091,7 @@ export default function Home() {
       <p className="eyebrow"><Sparkles /> LOVE LIVE! OFFICIAL CARD GAME</p>
       <h1>すべての出会いを、<br /><em>ひとつのカードリストに。</em></h1>
       <p className="intro-copy">μ&apos;s、Aqours、虹ヶ咲、Liella!、蓮ノ空を中心に、ライバルグループやその他ライブを含む{cards.length}枚を収録しています。</p>
+      <p className="intro-guide">版違いをまとめて、デッキにあと何枚足りないか確認できます <a href="/guide/">使い方を見る</a></p>
     </div><div className="intro-side">
       <a className="checker-link" href="https://roroy-no-roy.booth.pm/items/9195644" target="_blank" rel="noopener noreferrer">
         <Heart aria-hidden="true" />

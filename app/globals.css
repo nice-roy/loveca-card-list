@@ -41,6 +41,8 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: 
 .eyebrow { display: flex; align-items: center; gap: 8px; margin: 0 0 17px; color: #b32771; font-size: .72rem; font-weight: 850; letter-spacing: .13em; }
 .eyebrow svg { width: 15px; } .intro h1 { max-width: 850px; margin: 0; font-size: clamp(2.25rem,5.2vw,5.2rem); line-height: 1.05; letter-spacing: -.055em; }
 .intro h1 em { color: #c62f79; font-style: normal; } .intro-copy { max-width: 740px; margin: 24px 0 0; color: #6f5e69; font-size: clamp(.95rem,1.2vw,1.06rem); line-height: 1.9; }
+.intro-guide { margin: 8px 0 0; color: #6f5e69; line-height: 1.8; }
+.intro-guide a { display: inline-block; margin-inline-start: .35em; color: #852459; text-decoration: underline; text-underline-offset: .2em; }
 .intro-side { display: grid; gap: 12px; }
 .checker-link { display: inline-flex; align-items: center; gap: 12px; max-width: 100%; padding: 10px 16px; border-radius: 14px; background: #852459; color: #fff; line-height: 1.4; text-decoration: none; }
 .checker-link:hover { background: #701d4b; }
