@@ -1,0 +1,9 @@
+Contact form release reconciliation (Pages Production #15)
+Original GitHub release run 47283762687, attempt 1, intent 8278929436.
+Cloudflare deployed 121c776e-2d8b-40ed-b81b-394c96a03080 from e7f266a1bb0fbc7c1194bbb65557f3446ab63582.
+The publish step succeeded. The canonical HTTP check failed before recording a release status.
+On 2026-12-04 at 06:53 UTC, all 33 served files matched the candidate manifest at the candidate,
+immutable production URL and canonical production URL, including the required HTML headers.
+Local comparison report SHA-256: 800252ca5c91d16d48e53ba2a149088009ed2afea355389fb6ed6e827703827b.
+This review covers one new GitHub recovery record and its success status after owner approval
+and fresh verification. Preserve the original intent and failed run. Do not redeploy.

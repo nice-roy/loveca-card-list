@@ -1,9 +1,14 @@
-"""Exact http_verify function extracted from published ad057dc; not release.py entrypoints."""
+"""Check the bytes and required headers on the public routes of a Pages artifact."""
 import os, re
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 import artifact, package
 from guard import require
+
+def public_path(filename):
+    path = '/' + filename
+    return path.removesuffix('index.html') if path.endswith('/index.html') else path
+
 
 def http_verify(base, manifest):
     # Review candidate: native curl identity, no browser/script execution.
@@ -33,9 +38,7 @@ def http_verify(base, manifest):
         # Same path construction, with the artifact's existing safe-path grammar.
         require(all(re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]*', p)
                     for p in f['path'].split('/')), 'Unsafe HTTP path')
-        path = '/' if f['path'] == 'index.html' else '/' + f['path']
-        if f['path'] == 'camera/index.html':
-            path = '/camera/'
+        path = public_path(f['path'])
         with tempfile.TemporaryDirectory(prefix='pages-http-') as directory:
             body_path = Path(directory) / 'body'
             header_path = Path(directory) / 'headers'

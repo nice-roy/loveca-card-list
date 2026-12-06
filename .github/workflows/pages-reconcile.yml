@@ -1,6 +1,6 @@
-# REVIEW CANDIDATE ONLY — not installed, not approved for execution.
+# Manual ledger reconciliation for the contact-form release.
 name: Pages Reconcile
-run-name: Reconcile 6993075950 ${{ inputs.recovery_evidence_sha256 }} ${{ inputs.control_sha }}
+run-name: Reconcile 8278929436 ${{ inputs.recovery_evidence_sha256 }} ${{ inputs.control_sha }}
 'on':
   workflow_dispatch:
     inputs:
@@ -9,7 +9,7 @@ run-name: Reconcile 6993075950 ${{ inputs.recovery_evidence_sha256 }} ${{ inputs
         required: true
         type: string
       recovery_evidence_sha256:
-        description: SHA256 of separately approved recovery text bytes; not old readiness v1
+        description: SHA256 of the reviewed contact-recovery.txt
         required: true
         type: string
       confirm:
